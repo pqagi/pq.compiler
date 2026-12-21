@@ -166,25 +166,30 @@ function askMic(){
 /* ---- The exchange: ASK -> LISTEN -> ANSWER -> RESPOND ----
    recogniseAnswer() is the seam: this build simulates recognition
    (voice activity + tap), the real build plugs Moonshine in here. */
+function recogniseAnswer(onHeard){
+  if (!live.an || live.listening) return;
+  live.listening = true; live.heard = false;
+  var since = 0;
+  (function ear(ts){
+    if (!live.listening) return;
+    var lv = level();
+    meterFill.style.width = Math.min(100, lv * 2.2) + "%";
+    if (lv > 26){ if (!since) since = ts;
+      if (ts - since > 500 && !live.heard){ live.heard = true; onHeard(); }
+    } else since = 0;
+    requestAnimationFrame(ear);
+  })(0);
+}
 function askQuestion(){
   bubble.textContent = QUESTION; bubble.classList.add('on');
   statusEl.textContent = "Geani is asking…";
-  say(QUESTION, function(){ statusEl.textContent = "🎙️ Listening… speak, then tap your answer"; });
-  document.getElementById('answers').classList.add('on');
-  if (live.an && !live.listening){
-    live.listening = true; live.heard = false;
-    var since = 0;
-    (function ear(ts){
-      if (!live.listening) return;
-      var lv = level();
-      meterFill.style.width = Math.min(100, lv * 2.2) + "%";
-      if (lv > 26){ if (!since) since = ts;
-        if (ts - since > 500 && !live.heard){ live.heard = true;
-          statusEl.textContent = "🎙️ I hear you — tap Fix or Upgrade so I get it word-perfect"; }
-      } else since = 0;
-      requestAnimationFrame(ear);
-    })(0);
-  }
+  say(QUESTION, function(){
+    statusEl.textContent = "🎙️ Listening… speak, then tap your answer";
+    document.getElementById('answers').classList.add('on');
+    recogniseAnswer(function(){
+      statusEl.textContent = "🎙️ I hear you — tap Fix or Upgrade so I get it word-perfect";
+    });
+  });
 }
 function answer(kind){
   document.getElementById('answers').classList.remove('on');
@@ -200,6 +205,8 @@ document.getElementById('ansFix').addEventListener('click', function(){ answer('
 document.getElementById('ansUp').addEventListener('click', function(){ answer('upgrade'); });
 
 btn.addEventListener('click', function(){
+  stopLive(); micAsked = false;
+  document.getElementById('answers').classList.remove('on');
   bubble.textContent = LINE; bubble.classList.add('on');
   statusEl.textContent = "Geani is talking…";
   say(LINE, function(){ setTimeout(askMic, 350); });
