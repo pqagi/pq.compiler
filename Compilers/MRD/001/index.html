@@ -52,6 +52,10 @@
   #meter{position:absolute;left:50%;bottom:6.2%;transform:translateX(-50%);width:150px;height:6px;background:#222a36;border-radius:3px;overflow:hidden;z-index:7;display:none}
   #meter i{display:block;height:100%;width:0;background:#7ee2ff}
   #hint{position:absolute;left:50%;top:7.5%;transform:translateX(-50%);z-index:7;font-size:11px;color:#9fb0c3;background:rgba(10,14,20,.6);padding:4px 10px;border-radius:999px;white-space:nowrap}
+  #answers{position:absolute;left:50%;bottom:15%;transform:translateX(-50%);z-index:8;display:none;gap:10px}
+  #answers.on{display:flex}
+  #answers button{font-size:16px;padding:12px 20px;border-radius:12px;border:2px solid #ffd98a;background:#1b2635;color:#e8ecf1;cursor:pointer}
+  #answers button:active{transform:scale(.96);background:#2c4258}
 </style>
 </head>
 <body>
@@ -96,6 +100,7 @@
   <div id="hint">move / drag: ← → normal · ↑ ↓ throttled + capped</div>
   <div id="status">Tap Geani's chest button 👋</div>
   <div id="meter"><i></i></div>
+  <div id="answers"><button id="ansFix">🔧 Fix</button><button id="ansUp">⬆️ Upgrade</button></div>
 </div>
 <script>
 "use strict";
@@ -104,42 +109,100 @@ var bubble = document.getElementById('bubble'), statusEl = document.getElementBy
     meter = document.getElementById('meter'), meterFill = meter.querySelector('i'),
     world = document.getElementById('world'), btn = document.getElementById('chestBtn');
 var micAsked = false;
+var QUESTION = "Do you need to fix or an upgrade?";
+var live = { stream: null, ctx: null, an: null, listening: false, heard: false };
+
+function say(text, cb){
+  var done = false, finish = function(){ if (!done){ done = true; if (cb) cb(); } };
+  try {
+    var u = new SpeechSynthesisUtterance(text);
+    u.rate = 1; u.onend = finish; u.onerror = finish;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    setTimeout(finish, 1200 + text.length * 95); /* fallback if onend never fires */
+  } catch (e) { setTimeout(finish, 1200); }
+}
+function level(){
+  if (!live.an) return 0;
+  var data = new Uint8Array(live.an.frequencyBinCount);
+  live.an.getByteFrequencyData(data);
+  var sum = 0; for (var i = 0; i < data.length; i++) sum += data[i];
+  return sum / data.length;
+}
+function stopLive(){
+  live.listening = false;
+  if (live.stream) live.stream.getTracks().forEach(function(t){ t.stop(); });
+  if (live.ctx) live.ctx.close();
+  live.stream = null; live.ctx = null; live.an = null;
+  meter.style.display = "none";
+}
 
 /* ---- Geani speaks; when the phrase finishes, ask for the microphone ---- */
 function askMic(){
   if (micAsked) return; micAsked = true;
   statusEl.textContent = "🎙️ Checking your microphone…";
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-    statusEl.textContent = "No microphone here — we can fix it, just like anything else 🔧"; return;
+    statusEl.textContent = "No microphone here — we can fix it, just like anything else 🔧";
+    setTimeout(askQuestion, 900); return;
   }
   navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
     statusEl.textContent = "🎙️ Your microphone works!";
+    live.stream = stream;
+    live.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    live.an = live.ctx.createAnalyser(); live.an.fftSize = 256;
+    live.ctx.createMediaStreamSource(stream).connect(live.an);
     meter.style.display = "block";
-    var ctx = new (window.AudioContext || window.webkitAudioContext)();
-    var an = ctx.createAnalyser(); an.fftSize = 256;
-    ctx.createMediaStreamSource(stream).connect(an);
-    var data = new Uint8Array(an.frequencyBinCount), t0 = Date.now();
+    var t0 = Date.now();
     (function tick(){
-      an.getByteFrequencyData(data);
-      var sum = 0; for (var i = 0; i < data.length; i++) sum += data[i];
-      meterFill.style.width = Math.min(100, sum / data.length * 2.2) + "%";
-      if (Date.now() - t0 < 5000) requestAnimationFrame(tick);
-      else { stream.getTracks().forEach(function(t){ t.stop(); }); ctx.close(); meter.style.display = "none"; }
+      meterFill.style.width = Math.min(100, level() * 2.2) + "%";
+      if (Date.now() - t0 < 2200) requestAnimationFrame(tick);
+      else askQuestion();
     })();
   }).catch(function(){
     statusEl.textContent = "No microphone access — we can fix it, just like anything else 🔧";
+    setTimeout(askQuestion, 900);
   });
 }
+
+/* ---- The exchange: ASK -> LISTEN -> ANSWER -> RESPOND ----
+   recogniseAnswer() is the seam: this build simulates recognition
+   (voice activity + tap), the real build plugs Moonshine in here. */
+function askQuestion(){
+  bubble.textContent = QUESTION; bubble.classList.add('on');
+  statusEl.textContent = "Geani is asking…";
+  say(QUESTION, function(){ statusEl.textContent = "🎙️ Listening… speak, then tap your answer"; });
+  document.getElementById('answers').classList.add('on');
+  if (live.an && !live.listening){
+    live.listening = true; live.heard = false;
+    var since = 0;
+    (function ear(ts){
+      if (!live.listening) return;
+      var lv = level();
+      meterFill.style.width = Math.min(100, lv * 2.2) + "%";
+      if (lv > 26){ if (!since) since = ts;
+        if (ts - since > 500 && !live.heard){ live.heard = true;
+          statusEl.textContent = "🎙️ I hear you — tap Fix or Upgrade so I get it word-perfect"; }
+      } else since = 0;
+      requestAnimationFrame(ear);
+    })(0);
+  }
+}
+function answer(kind){
+  document.getElementById('answers').classList.remove('on');
+  stopLive();
+  var reply = kind === 'fix'
+    ? "A fix it is. That is what we are here for — bring it to the till."
+    : "An upgrade — nice. Let's find you something better at the till.";
+  bubble.textContent = reply; bubble.classList.add('on');
+  statusEl.textContent = kind === 'fix' ? "🔧 Fix — noted at the till" : "⬆️ Upgrade — noted at the till";
+  say(reply);
+}
+document.getElementById('ansFix').addEventListener('click', function(){ answer('fix'); });
+document.getElementById('ansUp').addEventListener('click', function(){ answer('upgrade'); });
+
 btn.addEventListener('click', function(){
   bubble.textContent = LINE; bubble.classList.add('on');
   statusEl.textContent = "Geani is talking…";
-  var done = false, finish = function(){ if (!done){ done = true; setTimeout(askMic, 350); } };
-  try {
-    var u = new SpeechSynthesisUtterance(LINE);
-    u.rate = 1; u.onend = finish; u.onerror = finish;
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
-    setTimeout(finish, 9000); /* fallback if onend never fires */
-  } catch (e) { setTimeout(finish, 2500); }
+  say(LINE, function(){ setTimeout(askMic, 350); });
 });
 
 /* ---- Controls: motion action ----
