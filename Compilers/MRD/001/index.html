@@ -58,6 +58,11 @@
   #xsell.on{display:block}
   #xsell iframe{width:100%;height:150px;border:0;border-radius:8px}
   #xsell button{width:100%;margin-top:8px;font-size:15px;padding:11px;border-radius:10px;border:2px solid #ffd98a;background:#1b2635;color:#e8ecf1;cursor:pointer}
+  #ending{margin-top:10px;border-top:1px dashed #ffd98a;padding-top:8px}
+  #ending p{margin:5px 0;font-size:14px;line-height:1.45}
+  #ending .modes{display:flex;gap:8px}
+  #ending .modes button{flex:1}
+  #modeLine{min-height:20px;color:#ffd98a}
   #xsell button:active{transform:scale(.97)}
   #answers button{font-size:16px;padding:12px 20px;border-radius:12px;border:2px solid #ffd98a;background:#1b2635;color:#e8ecf1;cursor:pointer}
   #answers button:active{transform:scale(.96);background:#2c4258}
@@ -109,6 +114,18 @@
   <div id="xsell">
     <iframe title="map" src="https://www.openstreetmap.org/export/embed.html?bbox=-3.2300%2C55.8900%2C-3.0800%2C55.9600&layer=mapnik&marker=55.9200%2C-3.1550"></iframe>
     <button id="taxiBtn">🚕 Get taxi prebooked here</button>
+    <div id="ending" hidden>
+      <p>🚕 Taxi is booked. 7 mins away · reg 369</p>
+      <p>You've just saved ~ 4:44 on finding a taxi.</p>
+      <p>In total you have 6h:3m:22s — on average your time turnaround starts depreciating after 6h.</p>
+      <p>Click here:</p>
+      <div class="modes">
+        <button id="protectBtn">🕹️🌉⌚ Protect</button>
+        <button id="investBtn">Invest 🕹️🌉⚖️</button>
+      </div>
+      <p id="modeLine"></p>
+      <button id="switchBtn">switch gameModes 🕹️</button>
+    </div>
   </div>
 </div>
 <script>
@@ -271,9 +288,28 @@ function questDone(){
 function bookTaxi(){
   document.getElementById('taxiBtn').textContent = "🚕 Taxi prebooked ✓";
   statusEl.textContent = "🚕 Taxi prebooked — first QuantOS cross-sell 🎉";
-  say("Your taxi is prebooked. See you at the till.");
+  document.getElementById('ending').hidden = false;
+  say("Taxi is booked. Seven minutes away. You have just saved about four minutes on finding a taxi.");
 }
 document.getElementById('taxiBtn').addEventListener('click', bookTaxi);
+/* endMode(mode) is the ending seam: it shows what the chosen
+   gameMode holds; a real gameMode plugs in here later. */
+var MODES = {
+  protect: "🕹️🌉⌚ Protect :: 🚗💃 🚔 (race games) — last protect mode resulted in loss of network by 0.1% within 3 days.",
+  invest: "Invest 🕹️🌉⚖️ :: 📡♟️📨 (strategy games)"
+};
+var modeNow = "";
+function endMode(mode){
+  modeNow = mode;
+  document.getElementById('modeLine').textContent = MODES[mode];
+  say(mode === "protect" ? "Protect mode. Race games." : "Invest mode. Strategy games.");
+}
+document.getElementById('protectBtn').addEventListener('click', function(){ endMode("protect"); });
+document.getElementById('investBtn').addEventListener('click', function(){ endMode("invest"); });
+/* switchModes() is the gameMode switch seam: it flips the ending
+   between the Protect and Invest modes. */
+function switchModes(){ endMode(modeNow === "protect" ? "invest" : "protect"); }
+document.getElementById('switchBtn').addEventListener('click', switchModes);
 
 btn.addEventListener('click', function(){
   stopLive(); micAsked = false;
