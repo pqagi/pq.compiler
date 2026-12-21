@@ -15,3 +15,7 @@ Each compiler takes a source and produces outputs carried entirely in URLs, unde
 
 Input: a 3D garage page.
 Output: a 3×3 locating grid over the page. Each cell derives its own slice URL by geometry — transform origin at the cell centre, scale as the zoom (×1.5, ×2, ×3, ×4.5) — and a button loads the selected slice into a stage iframe: an iframe within an iframe. Every derived URL stays within the segment and total budgets, and each one fits inside a single QR code.
+
+### MRD/001 — the doorway
+
+A mobile repair shop entrance, compiled as a single page. The visitor stands in the doorway looking towards the till desk, the workshop behind it. A Tesla-like host, Geani, stands by the desk with a "Hi 🎙️" button in his chest. Pressing it speaks his greeting; when the phrase finishes, the page requests microphone access and reports whether the visitor's microphone works. Motion controls follow one rule: left–right movement is normal, up–down movement is throttled and capped.

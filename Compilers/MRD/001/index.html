@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mobile Repair Depot — MRD/001 · The Doorway</title>
+<style>
+  *{margin:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:#0b0e13;font-family:system-ui,sans-serif;color:#e8ecf1}
+  #scene{position:fixed;inset:0;overflow:hidden}
+  /* the world pans inside the doorway: scale 1.15 leaves room to move */
+  #world{position:absolute;inset:-8%;transform-origin:50% 55%;will-change:transform}
+  /* back wall + workshop */
+  .wall{position:absolute;inset:0;background:linear-gradient(#232c3d 0%,#2b3648 55%,#1a212e 55.2%,#141a24 100%)}
+  .sign{position:absolute;top:5%;left:50%;transform:translateX(-50%);font-size:15px;letter-spacing:3px;color:#7ee2ff;text-shadow:0 0 8px #37b6ff,0 0 22px #37b6ff;border:1px solid #37b6ff;border-radius:8px;padding:5px 14px;background:rgba(10,20,30,.55)}
+  .shelf{position:absolute;width:24%;height:11%;background:#3a2e22;border-bottom:5px solid #241b12;border-radius:3px}
+  .shelf i{position:absolute;bottom:6px;width:13%;height:62%;background:#4d6a8a;border-radius:2px;box-shadow:inset 0 0 0 2px #31445c}
+  .shelf i:nth-child(2){left:20%;background:#8a5a4d}.shelf i:nth-child(3){left:38%;background:#5a8a6a}
+  .shelf i:nth-child(4){left:56%;background:#7a6aa0}.shelf i:nth-child(5){left:74%;background:#a08a4d}
+  .peg{position:absolute;right:4%;top:16%;width:20%;height:26%;background:repeating-linear-gradient(0deg,#333d4f 0 8px,#2b3444 8px 16px);border:2px solid #46536a;border-radius:4px}
+  .peg b{position:absolute;font-size:15px}
+  .glow{position:absolute;left:6%;top:15%;width:34%;height:30%;background:radial-gradient(ellipse at 40% 40%,rgba(126,226,255,.20),transparent 65%)}
+  /* floor */
+  .floor{position:absolute;left:-10%;right:-10%;bottom:0;height:26%;background:linear-gradient(#4a3b2a,#33291d);clip-path:polygon(18% 0,82% 0,100% 100%,0 100%)}
+  .floor::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 46px,rgba(0,0,0,.25) 46px 49px)}
+  /* till desk */
+  .desk{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);width:64%;height:17%;background:linear-gradient(#6b4f35,#543d28);border-radius:8px 8px 0 0;box-shadow:0 14px 24px rgba(0,0,0,.5)}
+  .desk::before{content:"TILL · REPAIRS";position:absolute;top:16%;left:50%;transform:translateX(-50%);font-size:12px;letter-spacing:2px;color:#ffd98a;background:rgba(0,0,0,.35);padding:3px 10px;border-radius:6px;white-space:nowrap}
+  .till{position:absolute;right:8%;top:-24%;width:16%;height:30%;background:#222a36;border-radius:4px;border:2px solid #46536a}
+  .till::after{content:"£0.00";position:absolute;inset:15% 8%;background:#9fe8a9;color:#12351a;font-size:10px;text-align:center;border-radius:2px;line-height:2.2}
+  .phones{position:absolute;left:7%;top:-16%;display:flex;gap:6px}
+  .phones i{width:14px;height:24px;background:#10151d;border:2px solid #5a6c85;border-radius:3px;transform:rotate(-8deg)}
+  .phones i:nth-child(2){transform:rotate(5deg);background:#1d2735}
+  /* Geani */
+  #geani{position:absolute;left:50%;bottom:31%;transform:translateX(-118%);width:120px;text-align:center;animation:bob 3.2s ease-in-out infinite}
+  @keyframes bob{0%,100%{margin-bottom:0}50%{margin-bottom:6px}}
+  .spark{position:absolute;width:44px;height:44px;right:-16px;top:6px;animation:flick .5s steps(2) infinite}
+  @keyframes flick{0%{opacity:.25;transform:rotate(-6deg) scale(.92)}50%{opacity:1;transform:rotate(5deg) scale(1.06)}100%{opacity:.5}}
+  #chestBtn{position:absolute;left:50%;top:104px;transform:translateX(-50%);border:2px solid #ffd98a;background:#b3392e;color:#fff;font-size:14px;padding:7px 12px;border-radius:999px;cursor:pointer;box-shadow:0 0 0 0 rgba(255,217,138,.7);animation:pulse 1.8s infinite;white-space:nowrap;z-index:3}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,217,138,.55)}70%{box-shadow:0 0 0 13px rgba(255,217,138,0)}100%{box-shadow:0 0 0 0 rgba(255,217,138,0)}}
+  #chestBtn:active{transform:translateX(-50%) scale(.95)}
+  /* doorway foreground */
+  .door{position:absolute;top:0;bottom:0;width:11%;background:linear-gradient(90deg,#05070a,#131a26);z-index:5;pointer-events:none}
+  .door.l{left:0}.door.r{right:0;background:linear-gradient(270deg,#05070a,#131a26)}
+  .beam{position:absolute;top:0;left:0;right:0;height:5.5%;background:linear-gradient(#05070a,#131a26);z-index:5;pointer-events:none}
+  .beam span{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:11px;letter-spacing:3px;color:#9fb0c3}
+  /* speech + status */
+  #bubble{position:absolute;left:50%;bottom:56%;transform:translateX(-8%) scale(.9);width:230px;background:#fff;color:#14161a;border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.4;opacity:0;transition:opacity .25s,transform .25s;z-index:6;pointer-events:none}
+  #bubble.on{opacity:1;transform:translateX(-8%) scale(1)}
+  #bubble::after{content:"";position:absolute;left:26px;bottom:-9px;border:10px solid transparent;border-top-color:#fff;border-bottom:0}
+  #status{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);z-index:7;background:rgba(10,14,20,.82);border:1px solid #3a4a5f;border-radius:999px;padding:7px 14px;font-size:13px;color:#ffd98a;white-space:nowrap}
+  #meter{position:absolute;left:50%;bottom:6.2%;transform:translateX(-50%);width:150px;height:6px;background:#222a36;border-radius:3px;overflow:hidden;z-index:7;display:none}
+  #meter i{display:block;height:100%;width:0;background:#7ee2ff}
+  #hint{position:absolute;left:50%;top:7.5%;transform:translateX(-50%);z-index:7;font-size:11px;color:#9fb0c3;background:rgba(10,14,20,.6);padding:4px 10px;border-radius:999px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="scene">
+  <div id="world">
+    <div class="wall"></div>
+    <div class="glow"></div>
+    <div class="sign">WORKSHOP</div>
+    <div class="shelf" style="left:5%;top:17%"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="shelf" style="left:5%;top:31%"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="peg"><b style="left:12%;top:10%">🔧</b><b style="left:52%;top:12%">🪛</b><b style="left:28%;top:48%">🔌</b><b style="left:64%;top:52%">📱</b></div>
+    <div class="floor"></div>
+    <div id="geani">
+      <svg width="120" height="190" viewBox="0 0 120 190">
+        <!-- raised arm -->
+        <path d="M78 78 L104 46" stroke="#1c1f26" stroke-width="11" stroke-linecap="round"/>
+        <circle cx="106" cy="43" r="6" fill="#e8b98d"/>
+        <!-- body: suit -->
+        <path d="M60 66 C38 66 30 84 30 108 L34 188 L86 188 L90 108 C90 84 82 66 60 66Z" fill="#1c1f26"/>
+        <path d="M52 68 L60 96 L68 68 L64 66 L60 74 L56 66Z" fill="#f2f2f2"/>
+        <path d="M60 74 L56 66 L60 96 L64 66Z" fill="#14161a"/>
+        <circle cx="60" cy="112" r="2.4" fill="#3a3f4a"/><circle cx="60" cy="128" r="2.4" fill="#3a3f4a"/><circle cx="60" cy="144" r="2.4" fill="#3a3f4a"/>
+        <!-- other arm down -->
+        <path d="M34 84 L22 128" stroke="#1c1f26" stroke-width="11" stroke-linecap="round"/>
+        <circle cx="21" cy="131" r="6" fill="#e8b98d"/>
+        <!-- head -->
+        <circle cx="60" cy="42" r="21" fill="#e8b98d"/>
+        <path d="M39 38 C39 20 50 15 60 15 C72 15 81 22 81 38 C81 30 70 27 60 27 C50 27 39 30 39 38Z" fill="#2a2d34"/>
+        <rect x="38" y="34" width="4" height="12" rx="2" fill="#2a2d34"/><rect x="78" y="34" width="4" height="12" rx="2" fill="#2a2d34"/>
+        <g id="eyes"><ellipse cx="52" cy="42" rx="2.6" ry="3" fill="#14161a"/><ellipse cx="68" cy="42" rx="2.6" ry="3" fill="#14161a"/></g>
+        <path d="M50 55 C55 51 65 51 70 55 C65 58 55 58 50 55Z" fill="#2a2d34"/>
+        <path d="M53 62 C56 64 64 64 67 62" stroke="#8a5a3a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      </svg>
+      <svg class="spark" viewBox="0 0 44 44"><path d="M24 2 L12 24 L21 24 L17 42 L34 18 L24 18Z" fill="#ffe95e" stroke="#ffb300" stroke-width="1.5"/></svg>
+      <button id="chestBtn" title="Say hello">Hi 🎙️</button>
+    </div>
+    <div class="desk"><div class="till"></div><div class="phones"><i></i><i></i><i></i></div></div>
+    <div id="bubble"></div>
+  </div>
+  <div class="door l"></div><div class="door r"></div>
+  <div class="beam"><span>MOBILE REPAIR DEPOT</span></div>
+  <div id="hint">move / drag: ← → normal · ↑ ↓ throttled + capped</div>
+  <div id="status">Tap Geani's chest button 👋</div>
+  <div id="meter"><i></i></div>
+</div>
+<script>
+"use strict";
+var LINE = "Hi, I am Geani, I hope your microphone works, otherwise we can fix it, just like anything else";
+var bubble = document.getElementById('bubble'), statusEl = document.getElementById('status'),
+    meter = document.getElementById('meter'), meterFill = meter.querySelector('i'),
+    world = document.getElementById('world'), btn = document.getElementById('chestBtn');
+var micAsked = false;
+
+/* ---- Geani speaks; when the phrase finishes, ask for the microphone ---- */
+function askMic(){
+  if (micAsked) return; micAsked = true;
+  statusEl.textContent = "🎙️ Checking your microphone…";
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    statusEl.textContent = "No microphone here — we can fix it, just like anything else 🔧"; return;
+  }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
+    statusEl.textContent = "🎙️ Your microphone works!";
+    meter.style.display = "block";
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var an = ctx.createAnalyser(); an.fftSize = 256;
+    ctx.createMediaStreamSource(stream).connect(an);
+    var data = new Uint8Array(an.frequencyBinCount), t0 = Date.now();
+    (function tick(){
+      an.getByteFrequencyData(data);
+      var sum = 0; for (var i = 0; i < data.length; i++) sum += data[i];
+      meterFill.style.width = Math.min(100, sum / data.length * 2.2) + "%";
+      if (Date.now() - t0 < 5000) requestAnimationFrame(tick);
+      else { stream.getTracks().forEach(function(t){ t.stop(); }); ctx.close(); meter.style.display = "none"; }
+    })();
+  }).catch(function(){
+    statusEl.textContent = "No microphone access — we can fix it, just like anything else 🔧";
+  });
+}
+btn.addEventListener('click', function(){
+  bubble.textContent = LINE; bubble.classList.add('on');
+  statusEl.textContent = "Geani is talking…";
+  var done = false, finish = function(){ if (!done){ done = true; setTimeout(askMic, 350); } };
+  try {
+    var u = new SpeechSynthesisUtterance(LINE);
+    u.rate = 1; u.onend = finish; u.onerror = finish;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    setTimeout(finish, 9000); /* fallback if onend never fires */
+  } catch (e) { setTimeout(finish, 2500); }
+});
+
+/* ---- Controls: motion action ----
+   left-right: normal — applied in full, every frame.
+   up-down: throttled (one step of at most 3px per 140ms) and capped (±14px). */
+var panX = 0, panY = 0, targetX = 0, targetY = 0, lastYStep = 0;
+var X_CAP = 46, Y_CAP = 14, Y_STEP_MS = 140, Y_STEP_PX = 3;
+function clamp(v, cap){ return Math.max(-cap, Math.min(cap, v)); }
+function applyPan(){
+  world.style.transform = "translate(" + panX.toFixed(1) + "px," + panY.toFixed(1) + "px) scale(1.15)";
+}
+(function loop(ts){
+  panX = targetX; /* left-right: normal, immediate */
+  if (ts - lastYStep >= Y_STEP_MS && panY !== targetY){
+    var d = targetY - panY;
+    panY += Math.max(-Y_STEP_PX, Math.min(Y_STEP_PX, d)); /* throttled step */
+    lastYStep = ts;
+  }
+  applyPan();
+  requestAnimationFrame(loop);
+})(0);
+/* pointer / drag */
+var dragging = false, sx = 0, sy = 0, bx = 0, by = 0;
+addEventListener('pointerdown', function(e){ dragging = true; sx = e.clientX; sy = e.clientY; bx = targetX; by = targetY; });
+addEventListener('pointermove', function(e){
+  if (!dragging) return;
+  targetX = clamp(bx + (e.clientX - sx) * 0.35, X_CAP);
+  targetY = clamp(by + (e.clientY - sy) * 0.35, Y_CAP);
+});
+addEventListener('pointerup', function(){ dragging = false; });
+/* device tilt: gamma = left-right, beta = up-down */
+addEventListener('deviceorientation', function(e){
+  if (e.gamma == null || dragging) return;
+  targetX = clamp(e.gamma * 1.4, X_CAP);          /* left-right: normal */
+  targetY = clamp((e.beta - 45) * 0.5, Y_CAP);    /* up-down: throttled + capped by the loop */
+});
+/* blink */
+var eyes = document.getElementById('eyes');
+setInterval(function(){
+  eyes.setAttribute('transform', 'translate(0,42) scale(1,0.12) translate(0,-42)');
+  setTimeout(function(){ eyes.removeAttribute('transform'); }, 130);
+}, 3400);
+</script>
+</body>
+</html>
